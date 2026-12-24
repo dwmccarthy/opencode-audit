@@ -1,0 +1,83 @@
+# OpenTelemetry Collector config for OpenCode (core spans and logs, opencode-audit records)
+# and Claude Code (OTLP events and metrics).
+#
+# NOT RUN against a collector. Validate before use:
+#   otelcol-contrib validate --config collector/otel-collector.yaml
+# Requires the contrib distribution: filter and transform processors, file exporter.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318 # OpenCode core and opencode-audit post OTLP/HTTP JSON here
+      grpc:
+        endpoint: 0.0.0.0:4317 # Claude Code with OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+  batch: {}
+
+  # Audit pipeline keeps two sources: opencode-audit records and Claude Code events.
+  filter/audit_only:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'instrumentation_scope.name != "opencode.audit" and resource.attributes["service.name"] != "claude-code"'
+
+  # Ops pipeline drops what the audit pipeline owns, so nothing is stored twice.
+  filter/ops_only:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'instrumentation_scope.name == "opencode.audit"'
+        - 'resource.attributes["service.name"] == "claude-code"'
+
+  # OpenCode 2.6.7 exports shell command text on Shell.* spans and the full argv,
+  # prompt included, in its "cli starting" log record. Remove both from the ops stream.
+  transform/scrub:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "opencode.shell.command")
+    log_statements:
+      - context: log
+        statements:
+          # UNVERIFIED OTTL: that record's body is an array value, not a string.
+          # Confirm this statement matches on your collector version before relying on it.
+          - set(body, "cli starting (argv removed)") where IsMatch(String(body), "cli starting")
+
+exporters:
+  # Write-once copy. Replace with your object-lock target, for example an S3 bucket
+  # with Object Lock in compliance mode. A local file is a placeholder, not WORM storage.
+  file/audit:
+    path: /var/lib/otelcol/audit/audit.jsonl
+    rotation:
+      max_megabytes: 100
+  otlphttp/siem:
+    endpoint: https://<your-siem-otlp-endpoint>
+  otlphttp/observability:
+    endpoint: https://<your-observability-backend>
+
+service:
+  pipelines:
+    logs/audit:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/audit_only, batch]
+      exporters: [file/audit, otlphttp/siem]
+    logs/ops:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/ops_only, transform/scrub, batch]
+      exporters: [otlphttp/observability]
+    # One trivial OpenCode run produced 1,228 spans (568 KB of OTLP JSON), 242 of them
+    # single-span startup traces. Add sampling here before pointing a team at it.
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/scrub, batch]
+      exporters: [otlphttp/observability]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/observability]

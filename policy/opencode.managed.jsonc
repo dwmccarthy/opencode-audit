@@ -1,0 +1,41 @@
+// Managed OpenCode config: install as the system config so users and repositories cannot override it.
+//   Linux    /etc/opencode/opencode.jsonc
+//   macOS    /Library/Application Support/opencode/opencode.jsonc   (or the ai.opencode.managed MDM domain)
+//   Windows  %ProgramData%\opencode\opencode.jsonc                  (or HKLM\SOFTWARE\Policies\opencode)
+//
+// Tested on Linux with OpenCode 2.6.7 by lab/run-policy-lab.sh. macOS and Windows paths come from
+// OpenCode's docs and were not tested.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "share": "disabled",
+
+  // The only model endpoint: your gateway in front of the model server.
+  "providers": {
+    "glimmer": {
+      "name": "Glimmer (gateway)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "https://<your-gateway-host>/v1" },
+      "models": { "<served-model-name>": { "name": "Muse Glimmer 1.5" } }
+    }
+  },
+
+  // Last matching statement wins: deny everything, then allow the gateway.
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "glimmer", "effect": "allow" }
+  ],
+
+  // Options set here replace the environment variables, so a user cannot unset them.
+  // The key file must be readable by the user's OpenCode process and by nothing a repository controls.
+  "plugins": [
+    {
+      "package": "/opt/opencode-audit",
+      "options": {
+        "endpoint": "https://<your-collector-host>:4318",
+        "attestProvider": "glimmer",
+        "attestKid": "<device-or-user-id>",
+        "attestKeyFile": "/etc/opencode/audit-attest.key"
+      }
+    }
+  ]
+}
