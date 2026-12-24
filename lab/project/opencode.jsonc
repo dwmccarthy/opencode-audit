@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "lab/glimmer",
+  "providers": {
+    "lab": {
+      "name": "Lab gateway (mock)",
+      "env": ["LAB_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:8099/v1" },
+      "models": { "glimmer": { "name": "Glimmer (mock)" } }
+    }
+  },
+  // The plugin under test: the repository root.
+  "plugins": ["../.."]
+}

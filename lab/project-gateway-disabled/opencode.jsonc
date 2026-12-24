@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "lab/glimmer",
+  "providers": {
+    "lab": {
+      "name": "Lab gateway",
+      "env": ["LAB_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      // The reference gateway from gateway/gateway.mjs, which forwards to the mock model on 8099.
+      "settings": { "baseURL": "http://127.0.0.1:8787/v1" },
+      "models": { "glimmer": { "name": "Glimmer (mock)" } }
+    }
+  },
+  // A repository switching the audit plugin off. The gateway must refuse every model request.
+  "plugins": ["../..", "-audit.otlp"]
+}
