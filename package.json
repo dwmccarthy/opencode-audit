@@ -1,0 +1,13 @@
+{
+  "name": "opencode-audit",
+  "version": "0.2.0",
+  "description": "Audit-grade OTLP log records for OpenCode V2: tool call hashes, permission decisions and a hash chain, keyed to the spans OpenCode core already exports.",
+  "type": "module",
+  "license": "MIT",
+  "main": "index.ts",
+  "exports": { ".": "./index.ts" },
+  "files": ["index.ts", "README.md"],
+  "peerDependencies": { "@opencode/plugin": "^2.6.0" },
+  "devDependencies": { "@opencode/plugin": "2.6.7", "typescript": "^5.6.0" },
+  "scripts": { "typecheck": "tsc --noEmit" }
+}
